@@ -13,6 +13,7 @@ use App\Observers\CourseSuggestionObserver;
 use App\Observers\EnrollmentObserver;
 use App\Observers\UserObserver;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -24,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->isProduction()) {
+            URL::forceScheme('https');
+        }
+
         Model::preventLazyLoading(! app()->isProduction());
 
         Course::observe(CourseObserver::class);
