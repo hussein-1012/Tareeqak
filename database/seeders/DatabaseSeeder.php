@@ -30,6 +30,8 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        $this->call(CourseCatalogSeeder::class);
+
         if (app()->isLocal()) {
             $this->call(DemoSeeder::class);
         }

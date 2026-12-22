@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Enums\CourseInstructorStatus;
-use App\Enums\CourseLevel;
-use App\Enums\CourseStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\SuggestionStatus;
 use App\Models\Announcement;
@@ -14,62 +12,33 @@ use App\Models\Category;
 use App\Models\Course;
 use App\Models\CourseSuggestion;
 use App\Models\Enrollment;
-use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Models\Review;
 use App\Models\SuggestionVote;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 
 class DemoSeeder extends Seeder
 {
     public function run(): void
     {
-        $categoryNames = [
-            'Backend Engineering',
-            'Frontend Architecture',
-            'Database & SQL',
-            'DevOps & Cloud',
-            'UI/UX Design',
-        ];
+        $categories = Category::query()->get();
+        $courses = Course::query()->published()->get();
 
-        $categories = collect($categoryNames)->map(fn (string $name): Category => Category::query()->firstOrCreate(
-            ['slug' => Str::slug($name)],
-            ['name' => $name]
-        ));
+        if ($courses->isEmpty()) {
+            return;
+        }
 
         $instructors = User::factory()->count(4)->instructor()->create();
         $pendingInstructors = User::factory()->count(2)->pendingInstructor()->create();
         $students = User::factory()->count(15)->student()->create();
 
-        $courses = collect();
+        foreach ($courses as $index => $course) {
+            $instructor = $instructors[$index % $instructors->count()];
 
-        foreach ($categories as $index => $category) {
-            for ($i = 1; $i <= 3; $i++) {
-                $instructor = $instructors[($index + $i) % $instructors->count()];
-                $course = Course::factory()->create([
-                    'category_id' => $category->id,
-                    'created_by' => $instructor->id,
-                    'level' => CourseLevel::cases()[($index + $i) % 3],
-                    'status' => CourseStatus::Published,
-                    'capacity' => $i === 1 ? 25 : null,
-                ]);
-
-                $course->instructors()->attach($instructor->id, [
-                    'status' => CourseInstructorStatus::Approved->value,
-                ]);
-
-                for ($pos = 1; $pos <= 5; $pos++) {
-                    Lesson::factory()->create([
-                        'course_id' => $course->id,
-                        'title' => "Lesson {$pos}: ".fake()->sentence(3),
-                        'position' => $pos,
-                    ]);
-                }
-
-                $courses->push($course);
-            }
+            $course->instructors()->syncWithoutDetaching([
+                $instructor->id => ['status' => CourseInstructorStatus::Approved->value],
+            ]);
         }
 
         // Pending course waiting for admin approval
@@ -87,7 +56,7 @@ class DemoSeeder extends Seeder
         ]);
 
         // Enrollments, progress, reviews, announcements
-        foreach ($courses->take(10) as $course) {
+        foreach ($courses->take(12) as $course) {
             $courseStudents = $students->random(fake()->numberBetween(3, 7));
             $lessons = $course->lessons()->get();
 
