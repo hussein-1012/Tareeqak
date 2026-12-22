@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\CourseInstructorStatus;
 use App\Enums\CourseLevel;
 use App\Enums\CourseStatus;
 use App\Enums\Role;
+use App\Enums\UserStatus;
 use App\Models\Category;
 use App\Models\Course;
 use App\Models\Lesson;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class CourseCatalogSeeder extends Seeder
@@ -19,6 +22,55 @@ class CourseCatalogSeeder extends Seeder
     public function run(): void
     {
         $adminId = User::query()->role(Role::Admin)->value('id');
+
+        $instructorProfiles = [
+            'Backend Engineering' => [
+                'name' => 'Omar Hassan',
+                'email' => 'omar.hassan@tareeqak.test',
+                'headline' => 'Senior Backend & Laravel Architect',
+                'bio' => '10+ years building scalable PHP, Laravel, and distributed backend systems.',
+            ],
+            'Database & SQL' => [
+                'name' => 'Nour El-Din',
+                'email' => 'nour.eldin@tareeqak.test',
+                'headline' => 'Database Architect & Performance Engineer',
+                'bio' => 'Specializes in MySQL, PostgreSQL, MongoDB, and high-throughput query tuning.',
+            ],
+            'DevOps & Cloud' => [
+                'name' => 'Karim Tarek',
+                'email' => 'karim.tarek@tareeqak.test',
+                'headline' => 'Cloud & Kubernetes Platform Engineer',
+                'bio' => 'Helps teams automate CI/CD, Docker, AWS, and Kubernetes infrastructure.',
+            ],
+            'Frontend Architecture' => [
+                'name' => 'Salma Adel',
+                'email' => 'salma.adel@tareeqak.test',
+                'headline' => 'Principal Frontend & React Engineer',
+                'bio' => 'Passionate about TypeScript, React, Next.js, and accessible web architecture.',
+            ],
+            'UI/UX Design' => [
+                'name' => 'Yara Mansour',
+                'email' => 'yara.mansour@tareeqak.test',
+                'headline' => 'Lead Product Designer & Design Systems Specialist',
+                'bio' => 'Designs user-centered mobile and web products with scalable Figma systems.',
+            ],
+        ];
+
+        $instructorsByCategory = [];
+        foreach ($instructorProfiles as $categoryName => $profile) {
+            $instructorsByCategory[$categoryName] = User::query()->firstOrCreate(
+                ['email' => $profile['email']],
+                [
+                    'name' => $profile['name'],
+                    'password' => Hash::make('password'),
+                    'role' => Role::Instructor,
+                    'status' => UserStatus::Active,
+                    'email_verified_at' => now(),
+                    'headline' => $profile['headline'],
+                    'bio' => $profile['bio'],
+                ]
+            );
+        }
 
         $catalog = [
             'Backend Engineering' => [
@@ -338,6 +390,8 @@ class CourseCatalogSeeder extends Seeder
                 ['name' => $categoryName]
             );
 
+            $instructor = $instructorsByCategory[$categoryName] ?? null;
+
             foreach ($courses as $item) {
                 $slug = Str::slug($item['title']);
 
@@ -345,7 +399,7 @@ class CourseCatalogSeeder extends Seeder
                     ['slug' => $slug],
                     [
                         'category_id' => $category->id,
-                        'created_by' => $adminId,
+                        'created_by' => $instructor?->id ?? $adminId,
                         'title' => $item['title'],
                         'summary' => $item['summary'],
                         'description' => $item['description'],
@@ -356,6 +410,12 @@ class CourseCatalogSeeder extends Seeder
                         'ends_at' => now()->addDays(60),
                     ]
                 );
+
+                if ($instructor) {
+                    $course->instructors()->syncWithoutDetaching([
+                        $instructor->id => ['status' => CourseInstructorStatus::Approved->value],
+                    ]);
+                }
 
                 if ($course->lessons()->count() === 0) {
                     foreach ($item['lessons'] as $index => $lessonTitle) {
